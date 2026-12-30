@@ -1,0 +1,66 @@
+# =====================================================================
+# Meldingen: minder berichten en stille uren (30 dec 2026, Claude)
+# ---------------------------------------------------------------------
+# Dit is de versie die LIVE in Home Assistant staat (/homeassistant/
+# packages/meldingen.yaml). De live config wijkt verder sterk af van
+# deze repo; zie README "Meldingen (live aangepast 30 dec 2026)".
+#
+# ALARM (altijd, ook 's nachts) gaat NIET via deze scripts maar blijft
+# rechtstreeks notify.mobile_app_iphone_van_mark: iemand komt binnen,
+# ALARM THUIS, alarm uitgeschakeld/sirene gestopt na een alarm, rook.
+#
+# BELANGRIJK  -> script.melding_mark_belangrijk: niet in de stille uren.
+# INFO        -> script.melding_mark_info: standaard UIT
+#                (input_boolean.meldingen_info aan = weer tonen, ook dan
+#                niet in de stille uren).
+# script.melding_thuis (slim laden e.d.) heeft een veld "soort" gekregen:
+# alarm / belangrijk / info (standaard info).
+#
+# Gebruik: zelfde data als notify (title, message, data). Alleen de
+# regel "action: notify.mobile_app_iphone_van_mark" is vervangen.
+# Terugdraaien: *.bak-20261230-meldingen in /homeassistant.
+# =====================================================================
+
+input_boolean:
+  meldingen_info:
+    name: Ook info-meldingen
+    icon: mdi:bell-plus
+
+script:
+  melding_mark_belangrijk:
+    alias: Melding Mark (belangrijk, niet in stille uren)
+    icon: mdi:bell
+    mode: parallel
+    max: 20
+    sequence:
+      # Stille uren 22:30-07:00 (andere tijden: pas ze hier en hieronder aan).
+      - condition: template
+        value_template: >-
+          {%- set nu = now().strftime('%H:%M') -%}
+          {{ not (nu >= '22:30' or nu < '07:00') }}
+      - action: notify.mobile_app_iphone_van_mark
+        continue_on_error: true
+        data:
+          title: "{{ title | default('') }}"
+          message: "{{ message | default('') }}"
+          data: "{{ data | default({}, true) }}"
+
+  melding_mark_info:
+    alias: Melding Mark (info, standaard uit)
+    icon: mdi:bell-outline
+    mode: parallel
+    max: 20
+    sequence:
+      - condition: state
+        entity_id: input_boolean.meldingen_info
+        state: "on"
+      - condition: template
+        value_template: >-
+          {%- set nu = now().strftime('%H:%M') -%}
+          {{ not (nu >= '22:30' or nu < '07:00') }}
+      - action: notify.mobile_app_iphone_van_mark
+        continue_on_error: true
+        data:
+          title: "{{ title | default('') }}"
+          message: "{{ message | default('') }}"
+          data: "{{ data | default({}, true) }}"

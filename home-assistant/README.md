@@ -417,3 +417,43 @@ te verklaren.
 Thuis controleren: rookmelder-entiteiten bestaan echt
 (`binary_sensor.rookmelder_rook`, `binary_sensor.rookmelder`), en één keer
 lang drukken op de Hue-uitknop met het alarm in nachtmodus.
+
+---
+
+# Meldingen (live aangepast 30 dec 2026)
+
+**Let op: de live config in HA wijkt sterk af van deze repo** (o.a.
+`slim_laden.yaml`, `meldingen_met_knoppen.yaml`, de automatisering
+`huis_alarm_reactie` in `automations.yaml`, Bert, oppasstand). Deze wijziging
+is daarom rechtstreeks in HA gedaan (File editor), niet door bestanden uit de
+repo te kopiëren. Alleen `packages/meldingen.yaml` staat hier als kopie.
+
+Wat er live is veranderd:
+
+- **Alarmo:** `binary_sensor.human_presence_sensor` uitgeschakeld (vals alarm
+  door de droger). Alleen voor- en achterdeur laten het alarm nog afgaan.
+- **Nieuw:** `packages/meldingen.yaml` met `script.melding_mark_belangrijk`
+  (niet 22:30–07:00) en `script.melding_mark_info` (standaard uit,
+  `input_boolean.meldingen_info`).
+- **Altijd (rechtstreeks notify):** iemand komt binnen, ALARM THUIS, alarm
+  uitgeschakeld/sirene gestopt na een alarm, rookmelder.
+- **Alarm op tijd uitgezet:** de aftelmelding wordt gewist
+  (`clear_notification`) in plaats van een nieuw bericht.
+- **Belangrijk:** slim laden "auto aangesloten" (via `script.melding_thuis`,
+  nieuw veld `soort`), alarm kon niet aan, oppasstand staat nog aan,
+  deurcontrole 00:40/00:47 (valt dus altijd weg), rookmelder niet bereikbaar,
+  vertrekcheck mislukt.
+- **Info (uit):** al het andere voor Mark, o.a. Bert, alarm aan/uit bij
+  vertrek/thuiskomst, Hue-knop, buitenlampen, muziek/NFC, dagrapport,
+  vakantiemodus actief, camera achterdeur, slim-laden-bevestigingen.
+- **Ongewijzigd:** meldingen aan Sophie (behalve via `script.melding_thuis`,
+  dat nu ook stille uren kent) en de Oud & Nieuw-lichtshow.
+- Backups: `/homeassistant/*.bak-20261230-meldingen`.
+
+Bekend probleem (al vóór deze wijziging): pakket `buitenverlichting` laadt niet
+("duplicate key"), omdat `script.buitenlampen_gegarandeerd_uit` ook in
+`scripts.yaml` staat.
+
+Getest: config-check geldig, herladen zonder fouten, `melding_mark_info` stuurt
+niets, `melding_mark_belangrijk` om 21:13 wel (testbericht). Nog te checken:
+na 22:30 geen belangrijke meldingen, alarm komt wél door.
