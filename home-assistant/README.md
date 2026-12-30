@@ -5,6 +5,9 @@ Twee pakketten voor `/config/packages/`:
 - **`vakantie.yaml`** — vakantiemodus, aanwezigheidssimulatie en alarmreacties
   (zie hieronder)
 - **`buitenverlichting.yaml`** — buitenlampen die écht uitgaan (zie onderaan)
+- **`meldingen.yaml`** — minder iPhone-meldingen en stille uren (zie
+  "Meldingen" onderaan). **Nodig voor alle andere pakketten**: die roepen
+  `script.melding_mark` aan.
 
 ---
 
@@ -48,8 +51,13 @@ de iOS companion-apps.
 Open Alarmo (zijbalk) en controleer voor de modus **Away**:
 
 - [ ] Sensoren gekoppeld — **alleen binnenshuis**: voordeur- en
-      achterdeursensor, PIR bijkeuken, PIR voordeur, PIR toilet,
-      bewegingssensor wijn en de human presence sensor in de bijkeuken
+      achterdeursensor, PIR bijkeuken, PIR voordeur, PIR toilet en
+      bewegingssensor wijn
+- [ ] De **human presence sensor in de bijkeuken NIET** in Alarmo (meer):
+      die liet eind december het alarm afgaan toen de droger draaide.
+      Alarmo → Sensoren → die sensor → vinkjes bij alle modi uit (of
+      verwijderen). Het pakket negeert een alarm zonder deur sowieso al,
+      maar dan gaat Alarmo zelf ook niet meer op "triggered"
 - [ ] De **buiten**-presence-sensors (voordeur en achterdeur) **niet** in
       Alarmo — die zien passanten/katten en veroorzaken valse alarmen. Idem
       voor de rookmelder (die heeft z'n eigen automatisering)
@@ -417,3 +425,68 @@ te verklaren.
 Thuis controleren: rookmelder-entiteiten bestaan echt
 (`binary_sensor.rookmelder_rook`, `binary_sensor.rookmelder`), en één keer
 lang drukken op de Hue-uitknop met het alarm in nachtmodus.
+
+---
+
+# Meldingen: alleen wat ertoe doet (`packages/meldingen.yaml`, 30 dec 2026)
+
+Te veel berichten op de iPhone. Nu zijn er drie soorten:
+
+| Soort | Wanneer | Welke |
+|---|---|---|
+| **Alarm** | Altijd, ook 's nachts, kritiek (door stil/focus heen) | Alarmo afgegaan **door een deur**, alarm telt af (met "Alarm uit"-knop, ook naar Sophie), deur open midden in de nacht, rookmelder, "alarm gereset" na zo'n alarm |
+| **Belangrijk** | Niet tussen 22:30 en 07:00 | Auto aangesloten (Mark/Sophie-knoppen), vertrekcheck mislukt |
+| **Info** | Standaard **uit** | Hue-knop/thuiskomst zette alarm uit, nachtalarm aan, bewaker buitenlicht, laadsessie afgerond, maandoverzicht laden, vakantiemodus actief, dagrapport, camera achterdeur, Spotify/NFC mislukt |
+
+- Stille uren instellen: `input_datetime.meldingen_stil_vanaf` /
+  `_stil_tot` (standaard 22:30 en 07:00). Zijn die onbeschikbaar, dan
+  geldt 22:30–07:00 — nooit "geen stille uren".
+- Info tijdelijk weer aan: `input_boolean.meldingen_info`.
+- Alarmmeldingen lopen **niet** via het script maar rechtstreeks naar
+  `notify.mobile_app_iphone_van_mark`, zodat een fout in het script nooit
+  een alarmmelding kan tegenhouden.
+
+## Alarm alleen nog door een deur
+
+`Alarm – Alarmo afgegaan` (vakantie.yaml) kijkt eerst wat Alarmo liet afgaan
+(`open_sensors`). Zit daar geen voor- of achterdeur bij, en is er ook geen deur
+in de laatste 3 minuten open/dicht gegaan, dan gebeurt er **niets**: geen
+sirene, geen lampen, geen melding. Zo kan de presence sensor (droger!) het
+alarm niet meer laten afgaan. Let op: dit geldt ook voor de PIR's — alleen een
+PIR zonder deur geeft dus ook geen reactie meer. Bij twijfel (Alarmo geeft
+geen `open_sensors` door) reageert het pakket wél: liever één vals alarm dan
+een gemist echt alarm. `Alarm – automatische reset` ruimt alleen op na een
+echte (deur-)reactie, via `input_boolean.alarm_melding_verstuurd`.
+
+## Overzetten naar HA
+
+Kopieer **alle** gewijzigde bestanden tegelijk, anders roept een automatisering
+een script aan dat nog niet bestaat:
+
+- `packages/meldingen.yaml` (nieuw), `packages/vakantie.yaml`,
+  `packages/laadpaal.yaml`, `packages/alarm_snel_uit.yaml`,
+  `packages/buitenverlichting.yaml`, `packages/nfc.yaml`
+- Plak-automatiseringen (via de UI, "Bewerken in YAML"):
+  `automations/alarm_auto_uit.yaml`, `automations/alarm_nachtmodus.yaml`,
+  `automations/muziek_aan_hue.yaml`
+- Daarna HA **herstarten** (nieuwe helpers).
+
+## Controleren (niet getest — kon hier niet)
+
+- [ ] Ontwikkelaarshulpmiddelen → Acties → `script.melding_mark` met
+      `soort: belangrijk`, `titel: test`, `bericht: test` → komt binnen
+      (overdag), en ná 22:30 niet
+- [ ] Zelfde met `soort: info` → komt niet binnen (tenzij
+      `input_boolean.meldingen_info` aan staat)
+- [ ] Auto aansluiten overdag → melding met de twee knoppen, en de knoppen
+      werken nog
+- [ ] Arm *away*, open de achterdeur en laat het aftellen verlopen → kritieke
+      melding + sirene; na de reset de melding "Alarm gereset"
+- [ ] Arm *away*, loop alleen langs de presence sensor (deuren dicht) →
+      niets
+- [ ] Meldingen die je in de HA-interface hebt gemaakt (niet in deze repo)
+      staan hier niet in: zoek in Instellingen → Automatiseringen op
+      "notify" en zet die zelf uit of om naar `script.melding_mark`
+- [ ] Heeft Alarmo zelf acties (Alarmo → Acties) met een melding of sirene?
+      Die lopen buiten dit pakket om — zet ze uit
+

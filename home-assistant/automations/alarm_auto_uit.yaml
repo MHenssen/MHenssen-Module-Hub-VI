@@ -69,12 +69,15 @@ actions:
     # data:
     #   code: "1234"
 
-  - action: notify.mobile_app_iphone_van_mark
+  # Info-melding (standaard uit, zie packages/meldingen.yaml).
+  - action: script.melding_mark
+    continue_on_error: true
     data:
-      title: "🔓 Alarm automatisch uit"
-      message: >-
+      soort: info
+      titel: "🔓 Alarm automatisch uit"
+      bericht: >-
         {{ 'Mark' if 'iphone_van_mark' in trigger.entity_id else 'Sophie' }}
         is thuisgekomen ({{ 'GPS' if trigger.id == 'gps' else 'wifi' }}).
-      data:
+      extra:
         push:
           interruption-level: passive

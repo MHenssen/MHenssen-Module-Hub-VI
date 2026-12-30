@@ -114,10 +114,12 @@ actions:
       - condition: template
         value_template: "{{ not is_state('media_player.spotify_mark', 'playing') }}"
     then:
-      - action: notify.mobile_app_iphone_van_mark
+      - action: script.melding_mark   # info, zie packages/meldingen.yaml
+        continue_on_error: true
         data:
-          title: "🎵 Muziek starten mislukt"
-          message: >-
+          soort: info
+          titel: "🎵 Muziek starten mislukt"
+          bericht: >-
             Spotify staat op '{{ states('media_player.spotify_mark') }}'.
             Spotify ziet nu deze speakers:
             {{ state_attr('media_player.spotify_mark', 'source_list')

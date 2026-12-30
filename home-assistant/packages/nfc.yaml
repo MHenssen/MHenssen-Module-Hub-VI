@@ -108,10 +108,12 @@ script:
               {{ not is_state(spotify, 'playing')
                  or state_attr(spotify, 'source') != bron }}
         then:
-          - action: notify.mobile_app_iphone_van_mark
+          - action: script.melding_mark   # info, zie meldingen.yaml
+            continue_on_error: true
             data:
-              title: "🎵 Overzetten naar {{ bron }} mislukt"
-              message: >-
+              soort: info
+              titel: "🎵 Overzetten naar {{ bron }} mislukt"
+              bericht: >-
                 Spotify ziet nu: {{ state_attr(spotify, 'source_list')
                 | default(['(geen)'], true) | join(', ') }}
 

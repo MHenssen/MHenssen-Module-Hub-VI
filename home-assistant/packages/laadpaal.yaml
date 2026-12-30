@@ -91,16 +91,20 @@ automation:
           option: "{{ gok | trim }}"
 
       # Melding met correctieknoppen. Klopt de gok, dan doe je niets.
-      - action: notify.mobile_app_iphone_van_mark
+      # Soort "belangrijk": wel overdag, niet in de stille uren
+      # (22:30–07:00). 's Nachts blijft de gok gewoon staan.
+      - action: script.melding_mark
+        continue_on_error: true
         data:
-          title: "🔌 Auto aangesloten"
-          message: >-
+          soort: belangrijk
+          titel: "🔌 Auto aangesloten"
+          bericht: >-
             {% if gok | trim == 'Onbekend' %}
               Wie laadt er? Niemand kwam net thuis.
             {% else %}
               Geboekt op {{ gok | trim }}. Klopt dat niet? Kies hieronder.
             {% endif %}
-          data:
+          extra:
             push:
               interruption-level: passive
             actions:
@@ -166,16 +170,18 @@ automation:
         data:
           value: "{{ (states(teller) | float(0) + kwh) | round(2) }}"
 
-      - action: notify.mobile_app_iphone_van_mark
+      - action: script.melding_mark   # info, zie meldingen.yaml
+        continue_on_error: true
         data:
-          title: "🔋 Laadsessie afgerond"
-          message: >-
+          soort: info
+          titel: "🔋 Laadsessie afgerond"
+          bericht: >-
             {{ wie }}: {{ kwh | round(1) }} kWh geladen
             (kosten deze sessie ± €{{ (kwh *
                states('sensor.anwb_account_actuele_elektriciteitsprijs')
                | float(0.25)) | round(2) }}).
             Maandtotaal {{ wie }}: {{ (states(teller) | float(0) + kwh) | round(1) }} kWh.
-          data:
+          extra:
             push:
               interruption-level: passive
 
@@ -199,10 +205,14 @@ automation:
       - condition: template
         value_template: "{{ now().day == 1 }}"
     actions:
-      - action: notify.mobile_app_iphone_van_mark
+      # Info (standaard uit). De tellers staan ook in HA zelf; kijk daar
+      # vóór de 1e als je het overzicht wilt bewaren.
+      - action: script.melding_mark
+        continue_on_error: true
         data:
-          title: "⚡ Laadoverzicht vorige maand"
-          message: >-
+          soort: info
+          titel: "⚡ Laadoverzicht vorige maand"
+          bericht: >-
             Mark (iX3): {{ states('input_number.laadkwh_mark') | float(0) | round(1) }} kWh ·
             Sophie (Q4): {{ states('input_number.laadkwh_sophie') | float(0) | round(1) }} kWh ·
             Totaal: {{ (states('input_number.laadkwh_mark') | float(0)

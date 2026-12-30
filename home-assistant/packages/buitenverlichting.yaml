@@ -87,16 +87,18 @@ script:
           - condition: template
             value_template: "{{ melden | default(false) }}"
         then:
-          - action: notify.mobile_app_iphone_van_mark
+          - action: script.melding_mark   # info, zie meldingen.yaml
+            continue_on_error: true
             data:
-              title: "🛡️ Bewaker zette buitenlicht uit"
-              message: >-
+              soort: info
+              titel: "🛡️ Bewaker zette buitenlicht uit"
+              bericht: >-
                 {% for l in (expand(buitenlampen) + expand(buitenschakelaars))
                             | selectattr('state', 'eq', 'on') | list -%}
                   {{ l.name }} (aan sinds {{ as_local(l.last_changed).strftime('%H:%M') }})
                   {{- ', ' if not loop.last }}
                 {%- endfor %}
-              data:
+              extra:
                 push:
                   interruption-level: passive
 
@@ -154,15 +156,17 @@ script:
           - condition: template
             value_template: "{{ restanten | count > 0 }}"
         then:
-          - action: notify.mobile_app_iphone_van_mark
+          - action: script.melding_mark   # info, zie meldingen.yaml
+            continue_on_error: true
             data:
-              title: "💡 Buitenlampen niet uit gekregen"
-              message: >-
+              soort: info
+              titel: "💡 Buitenlampen niet uit gekregen"
+              bericht: >-
                 Nog aan na 6 pogingen: {{ restanten | join(', ') }}.
                 {% if onbereikbaar | count > 0 %}
                 Offline: {{ onbereikbaar | join(', ') }}.
                 {% endif %}
-              data:
+              extra:
                 push:
                   interruption-level: passive   # geen geluid 's nachts
 
