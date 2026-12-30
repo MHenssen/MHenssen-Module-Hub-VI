@@ -468,6 +468,28 @@ vervangt een kaart met zo'n fout door "Configuratiefout". De kaart werkt nu
 alleen de rijen in het kamerpaneel bij. Een fout bij het bijwerken komt
 voortaan in de browserconsole terecht, en de kaart blijft gewoon staan.
 
+### Snelknop integraties en sluitbare meldingen (v21, 2026-12-30, live aangepast)
+
+Let op: de kaart in jouw HA (`/homeassistant/www/dashboard3d/huis-dashboard-card.js`,
+ca. 183 KB) is veel verder dan de kopie in deze repo. Deze wijziging is daarom
+rechtstreeks in de live kaart gemaakt, niet in `www/huis-dashboard-card.js` hier.
+Backup van de versie ervoor: `huis-dashboard-card.js.bak-2026-12-30` in dezelfde map.
+De resource staat nu op `?v=21`.
+
+- **Puzzelstukje rechtsboven** in de kopbalk (naast de klok) opent
+  Instellingen > Integraties (`/config/integrations/dashboard`). Ander pad kan met
+  `integraties_pad:` in de kaartconfiguratie.
+- **Kruisje op "Batterij bijna leeg"** in het meldingenvak. Weggeklikt blijft hij
+  7 dagen weg (`verberg_dagen:` in de kaartconfiguratie), of tot er een andere
+  batterij bijna leeg raakt; dan komt hij meteen terug. Onthouden gebeurt per
+  apparaat/browser (localStorage): op de iPad en de iPhone klik je hem dus apart weg.
+  Andere meldingen (alarm, deuren, rookmelders) hebben bewust geen kruisje.
+
+Getest in Chrome op de pc: knop opent het integratieoverzicht, kruisje verbergt
+de melding. Thuis nog checken: iPhone/iPad-app (Companion-app) na
+Frontend-cache resetten, en of het puzzelstukje op de telefoon goed in de kopbalk past.
+Terugdraaien: backupbestand terugzetten en de resource weer op `?v=20` zetten.
+
 ## Wat de bestanden doen
 
 | Bestand | Doel |
