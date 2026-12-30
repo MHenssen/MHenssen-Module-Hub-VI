@@ -450,9 +450,24 @@ Wat er live is veranderd:
   dat nu ook stille uren kent) en de Oud & Nieuw-lichtshow.
 - Backups: `/homeassistant/*.bak-20261230-meldingen`.
 
-Bekend probleem (al vóór deze wijziging): pakket `buitenverlichting` laadt niet
-("duplicate key"), omdat `script.buitenlampen_gegarandeerd_uit` ook in
-`scripts.yaml` staat.
+**Buitenverlichting gerepareerd (30 dec 2026, live):** het script
+`buitenlampen_gegarandeerd_uit` stond dubbel (pakket én `scripts.yaml`), waardoor
+de oudere versie uit `scripts.yaml` draaide. Die kopie is uit `scripts.yaml`
+gehaald (backup `scripts.yaml.bak-20261230-buitenverlichting`); nu draait de
+pakketversie. De automatiseringen uit het pakket draaiden al wel.
+
+Wat HA live met de buitenlampen doet:
+- **Aan:** zonsondergang (`Tuinlampen zon aan`: Tuya-scène "Buitenlampen aan" +
+  Shelly-dimmer; `voordeur_lampen_aan_zon_onder`), plus voordeurlicht bij
+  beweging/deur open.
+- **Uit:** 00:30 (ma–do) / 01:30 (vr–zo) via het pakket, bewaker elke 10 min
+  tussen 03:00 en 12:00, voordeur bij zonsopgang.
+- Google Home-routines die buitenlampen schakelen zijn dus overbodig.
+
+Open vragen lampenlijst: `light.lsc_smart_gu10` = "Voordeur lamp 1" (ruimte
+Voordeur, klopt). `light.bar_licht` staat in ruimte **Keuken**, en
+`switch.smart_plug_stopcontact_1` ("Lamp slinger") hoort bij apparaat
+**"Verwarming tuin huis"**: navragen bij Mark of die echt buiten/lamp zijn.
 
 Getest: config-check geldig, herladen zonder fouten, `melding_mark_info` stuurt
 niets, `melding_mark_belangrijk` om 21:13 wel (testbericht). Nog te checken:
