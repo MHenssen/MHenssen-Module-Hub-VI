@@ -319,6 +319,32 @@ Vervang de gok door de auto zelf te vragen:
 Dan is het geen inschatting meer maar een feit — en werkt het ook als jij de
 auto van je vrouw aan de lader hangt.
 
+## Goedkoop laden (knop in de melding, 30 dec 2026)
+
+De melding "🔌 Auto aangesloten" heeft nu een derde knop **⚡ Goedkoop laden**.
+Die zet `input_boolean.laadpaal_goedkoop` aan (kan ook via het dashboard,
+handig na 22:30 als er geen melding komt). Daarna:
+
+- prijs (`sensor.anwb_account_actuele_elektriciteitsprijs`) ≤
+  `input_number.laadpaal_goedkoop_max` (standaard €0,20) → laden
+  (`easee.action_command: resume`), anders pauzeren (`pause`)
+- om `input_datetime.laadpaal_goedkoop_uiterlijk` (standaard 04:00) gaat hij
+  hoe dan ook laden, en tussen dat tijdstip en 12:00 pauzeert hij niet meer
+- prijs onbekend/onbeschikbaar → er verandert niets
+- loskoppelen → goedkoop laden weer uit
+
+Beperking: HA kent hier alleen de **actuele** prijs, geen verwachting. Echt "de
+goedkoopste uren kiezen" kan pas met een prijsverwachting (bijv. de
+EnergyZero-integratie); zeg het als je die hebt.
+
+**Controleren (niet getest):**
+- [ ] Werkt `easee.action_command` met `charger_id: EMCXMF2K` en `pause` /
+      `resume`? Test in Ontwikkelaarshulpmiddelen → Acties met de auto
+      aangesloten. Heet de actie anders, pas dan de drie plekken in
+      `laadpaal.yaml` aan
+- [ ] Is de ANWB-prijs inclusief belasting? Zet de grens daarnaar
+- [ ] Laat de Easee-app geen eigen laadschema draaien, anders vechten ze
+
 ## Slimmer laden per auto (volgende stap)
 
 Zodra HA weet welke auto er hangt, kun je per auto een ander laadbeleid
@@ -478,8 +504,8 @@ een script aan dat nog niet bestaat:
       (overdag), en ná 22:30 niet
 - [ ] Zelfde met `soort: info` → komt niet binnen (tenzij
       `input_boolean.meldingen_info` aan staat)
-- [ ] Auto aansluiten overdag → melding met de twee knoppen, en de knoppen
-      werken nog
+- [ ] Auto aansluiten overdag → melding met de drie knoppen, en de knoppen
+      werken nog (goedkoop laden: zie "Goedkoop laden" hierboven)
 - [ ] Arm *away*, open de achterdeur en laat het aftellen verlopen → kritieke
       melding + sirene; na de reset de melding "Alarm gereset"
 - [ ] Arm *away*, loop alleen langs de presence sensor (deuren dicht) →
