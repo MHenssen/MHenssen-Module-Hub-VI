@@ -5,9 +5,6 @@ Twee pakketten voor `/config/packages/`:
 - **`vakantie.yaml`** — vakantiemodus, aanwezigheidssimulatie en alarmreacties
   (zie hieronder)
 - **`buitenverlichting.yaml`** — buitenlampen die écht uitgaan (zie onderaan)
-- **`meldingen.yaml`** — minder iPhone-meldingen en stille uren (zie
-  "Meldingen" onderaan). **Nodig voor alle andere pakketten**: die roepen
-  `script.melding_mark` aan.
 
 ---
 
@@ -51,13 +48,8 @@ de iOS companion-apps.
 Open Alarmo (zijbalk) en controleer voor de modus **Away**:
 
 - [ ] Sensoren gekoppeld — **alleen binnenshuis**: voordeur- en
-      achterdeursensor, PIR bijkeuken, PIR voordeur, PIR toilet en
-      bewegingssensor wijn
-- [ ] De **human presence sensor in de bijkeuken NIET** in Alarmo (meer):
-      die liet eind december het alarm afgaan toen de droger draaide.
-      Alarmo → Sensoren → die sensor → vinkjes bij alle modi uit (of
-      verwijderen). Het pakket negeert een alarm zonder deur sowieso al,
-      maar dan gaat Alarmo zelf ook niet meer op "triggered"
+      achterdeursensor, PIR bijkeuken, PIR voordeur, PIR toilet,
+      bewegingssensor wijn en de human presence sensor in de bijkeuken
 - [ ] De **buiten**-presence-sensors (voordeur en achterdeur) **niet** in
       Alarmo — die zien passanten/katten en veroorzaken valse alarmen. Idem
       voor de rookmelder (die heeft z'n eigen automatisering)
@@ -319,32 +311,6 @@ Vervang de gok door de auto zelf te vragen:
 Dan is het geen inschatting meer maar een feit — en werkt het ook als jij de
 auto van je vrouw aan de lader hangt.
 
-## Goedkoop laden (knop in de melding, 30 dec 2026)
-
-De melding "🔌 Auto aangesloten" heeft nu een derde knop **⚡ Goedkoop laden**.
-Die zet `input_boolean.laadpaal_goedkoop` aan (kan ook via het dashboard,
-handig na 22:30 als er geen melding komt). Daarna:
-
-- prijs (`sensor.anwb_account_actuele_elektriciteitsprijs`) ≤
-  `input_number.laadpaal_goedkoop_max` (standaard €0,20) → laden
-  (`easee.action_command: resume`), anders pauzeren (`pause`)
-- om `input_datetime.laadpaal_goedkoop_uiterlijk` (standaard 04:00) gaat hij
-  hoe dan ook laden, en tussen dat tijdstip en 12:00 pauzeert hij niet meer
-- prijs onbekend/onbeschikbaar → er verandert niets
-- loskoppelen → goedkoop laden weer uit
-
-Beperking: HA kent hier alleen de **actuele** prijs, geen verwachting. Echt "de
-goedkoopste uren kiezen" kan pas met een prijsverwachting (bijv. de
-EnergyZero-integratie); zeg het als je die hebt.
-
-**Controleren (niet getest):**
-- [ ] Werkt `easee.action_command` met `charger_id: EMCXMF2K` en `pause` /
-      `resume`? Test in Ontwikkelaarshulpmiddelen → Acties met de auto
-      aangesloten. Heet de actie anders, pas dan de drie plekken in
-      `laadpaal.yaml` aan
-- [ ] Is de ANWB-prijs inclusief belasting? Zet de grens daarnaar
-- [ ] Laat de Easee-app geen eigen laadschema draaien, anders vechten ze
-
 ## Slimmer laden per auto (volgende stap)
 
 Zodra HA weet welke auto er hangt, kun je per auto een ander laadbeleid
@@ -454,65 +420,40 @@ lang drukken op de Hue-uitknop met het alarm in nachtmodus.
 
 ---
 
-# Meldingen: alleen wat ertoe doet (`packages/meldingen.yaml`, 30 dec 2026)
+# Meldingen (live aangepast 30 dec 2026)
 
-Te veel berichten op de iPhone. Nu zijn er drie soorten:
+**Let op: de live config in HA wijkt sterk af van deze repo** (o.a.
+`slim_laden.yaml`, `meldingen_met_knoppen.yaml`, de automatisering
+`huis_alarm_reactie` in `automations.yaml`, Bert, oppasstand). Deze wijziging
+is daarom rechtstreeks in HA gedaan (File editor), niet door bestanden uit de
+repo te kopiëren. Alleen `packages/meldingen.yaml` staat hier als kopie.
 
-| Soort | Wanneer | Welke |
-|---|---|---|
-| **Alarm** | Altijd, ook 's nachts, kritiek (door stil/focus heen) | Alarmo afgegaan **door een deur**, alarm telt af (met "Alarm uit"-knop, ook naar Sophie), deur open midden in de nacht, rookmelder, "alarm gereset" na zo'n alarm |
-| **Belangrijk** | Niet tussen 22:30 en 07:00 | Auto aangesloten (Mark/Sophie-knoppen), vertrekcheck mislukt |
-| **Info** | Standaard **uit** | Hue-knop/thuiskomst zette alarm uit, nachtalarm aan, bewaker buitenlicht, laadsessie afgerond, maandoverzicht laden, vakantiemodus actief, dagrapport, camera achterdeur, Spotify/NFC mislukt |
+Wat er live is veranderd:
 
-- Stille uren instellen: `input_datetime.meldingen_stil_vanaf` /
-  `_stil_tot` (standaard 22:30 en 07:00). Zijn die onbeschikbaar, dan
-  geldt 22:30–07:00 — nooit "geen stille uren".
-- Info tijdelijk weer aan: `input_boolean.meldingen_info`.
-- Alarmmeldingen lopen **niet** via het script maar rechtstreeks naar
-  `notify.mobile_app_iphone_van_mark`, zodat een fout in het script nooit
-  een alarmmelding kan tegenhouden.
+- **Alarmo:** `binary_sensor.human_presence_sensor` uitgeschakeld (vals alarm
+  door de droger). Alleen voor- en achterdeur laten het alarm nog afgaan.
+- **Nieuw:** `packages/meldingen.yaml` met `script.melding_mark_belangrijk`
+  (niet 22:30–07:00) en `script.melding_mark_info` (standaard uit,
+  `input_boolean.meldingen_info`).
+- **Altijd (rechtstreeks notify):** iemand komt binnen, ALARM THUIS, alarm
+  uitgeschakeld/sirene gestopt na een alarm, rookmelder.
+- **Alarm op tijd uitgezet:** de aftelmelding wordt gewist
+  (`clear_notification`) in plaats van een nieuw bericht.
+- **Belangrijk:** slim laden "auto aangesloten" (via `script.melding_thuis`,
+  nieuw veld `soort`), alarm kon niet aan, oppasstand staat nog aan,
+  deurcontrole 00:40/00:47 (valt dus altijd weg), rookmelder niet bereikbaar,
+  vertrekcheck mislukt.
+- **Info (uit):** al het andere voor Mark, o.a. Bert, alarm aan/uit bij
+  vertrek/thuiskomst, Hue-knop, buitenlampen, muziek/NFC, dagrapport,
+  vakantiemodus actief, camera achterdeur, slim-laden-bevestigingen.
+- **Ongewijzigd:** meldingen aan Sophie (behalve via `script.melding_thuis`,
+  dat nu ook stille uren kent) en de Oud & Nieuw-lichtshow.
+- Backups: `/homeassistant/*.bak-20261230-meldingen`.
 
-## Alarm alleen nog door een deur
+Bekend probleem (al vóór deze wijziging): pakket `buitenverlichting` laadt niet
+("duplicate key"), omdat `script.buitenlampen_gegarandeerd_uit` ook in
+`scripts.yaml` staat.
 
-`Alarm – Alarmo afgegaan` (vakantie.yaml) kijkt eerst wat Alarmo liet afgaan
-(`open_sensors`). Zit daar geen voor- of achterdeur bij, en is er ook geen deur
-in de laatste 3 minuten open/dicht gegaan, dan gebeurt er **niets**: geen
-sirene, geen lampen, geen melding. Zo kan de presence sensor (droger!) het
-alarm niet meer laten afgaan. Let op: dit geldt ook voor de PIR's — alleen een
-PIR zonder deur geeft dus ook geen reactie meer. Bij twijfel (Alarmo geeft
-geen `open_sensors` door) reageert het pakket wél: liever één vals alarm dan
-een gemist echt alarm. `Alarm – automatische reset` ruimt alleen op na een
-echte (deur-)reactie, via `input_boolean.alarm_melding_verstuurd`.
-
-## Overzetten naar HA
-
-Kopieer **alle** gewijzigde bestanden tegelijk, anders roept een automatisering
-een script aan dat nog niet bestaat:
-
-- `packages/meldingen.yaml` (nieuw), `packages/vakantie.yaml`,
-  `packages/laadpaal.yaml`, `packages/alarm_snel_uit.yaml`,
-  `packages/buitenverlichting.yaml`, `packages/nfc.yaml`
-- Plak-automatiseringen (via de UI, "Bewerken in YAML"):
-  `automations/alarm_auto_uit.yaml`, `automations/alarm_nachtmodus.yaml`,
-  `automations/muziek_aan_hue.yaml`
-- Daarna HA **herstarten** (nieuwe helpers).
-
-## Controleren (niet getest — kon hier niet)
-
-- [ ] Ontwikkelaarshulpmiddelen → Acties → `script.melding_mark` met
-      `soort: belangrijk`, `titel: test`, `bericht: test` → komt binnen
-      (overdag), en ná 22:30 niet
-- [ ] Zelfde met `soort: info` → komt niet binnen (tenzij
-      `input_boolean.meldingen_info` aan staat)
-- [ ] Auto aansluiten overdag → melding met de drie knoppen, en de knoppen
-      werken nog (goedkoop laden: zie "Goedkoop laden" hierboven)
-- [ ] Arm *away*, open de achterdeur en laat het aftellen verlopen → kritieke
-      melding + sirene; na de reset de melding "Alarm gereset"
-- [ ] Arm *away*, loop alleen langs de presence sensor (deuren dicht) →
-      niets
-- [ ] Meldingen die je in de HA-interface hebt gemaakt (niet in deze repo)
-      staan hier niet in: zoek in Instellingen → Automatiseringen op
-      "notify" en zet die zelf uit of om naar `script.melding_mark`
-- [ ] Heeft Alarmo zelf acties (Alarmo → Acties) met een melding of sirene?
-      Die lopen buiten dit pakket om — zet ze uit
-
+Getest: config-check geldig, herladen zonder fouten, `melding_mark_info` stuurt
+niets, `melding_mark_belangrijk` om 21:13 wel (testbericht). Nog te checken:
+na 22:30 geen belangrijke meldingen, alarm komt wél door.

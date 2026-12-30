@@ -1,104 +1,66 @@
 # =====================================================================
-# Meldingen — minder berichten en stille uren
+# Meldingen: minder berichten en stille uren (30 dec 2026, Claude)
 # ---------------------------------------------------------------------
-# Kopieer naar /config/packages/meldingen.yaml en herstart HA (nieuwe
-# helpers en een nieuw script).
+# Dit is de versie die LIVE in Home Assistant staat (/homeassistant/
+# packages/meldingen.yaml). De live config wijkt verder sterk af van
+# deze repo; zie README "Meldingen (live aangepast 30 dec 2026)".
 #
-# Drie soorten meldingen:
+# ALARM (altijd, ook 's nachts) gaat NIET via deze scripts maar blijft
+# rechtstreeks notify.mobile_app_iphone_van_mark: iemand komt binnen,
+# ALARM THUIS, alarm uitgeschakeld/sirene gestopt na een alarm, rook.
 #
-#   ALARM      Altijd, ook 's nachts, met geluid door stil/focus heen.
-#              Deze gaan NIET via dit script maar rechtstreeks naar
-#              notify.mobile_app_iphone_van_mark, zodat een fout hier
-#              nooit een alarmmelding kan tegenhouden:
-#                * Alarmo afgegaan (alleen als een DEUR het alarm
-#                  veroorzaakte, niet de presence sensor/PIR's)
-#                * Alarm telt af (met "Alarm uit"-knop, ook naar Sophie)
-#                * Deur open midden in de nacht (Achterdeur alarm)
-#                * Rookmelder
-#                * Alarm gereset (alleen na een verstuurde alarmmelding)
+# BELANGRIJK  -> script.melding_mark_belangrijk: niet in de stille uren.
+# INFO        -> script.melding_mark_info: standaard UIT
+#                (input_boolean.meldingen_info aan = weer tonen, ook dan
+#                niet in de stille uren).
+# script.melding_thuis (slim laden e.d.) heeft een veld "soort" gekregen:
+# alarm / belangrijk / info (standaard info).
 #
-#   BELANGRIJK Wel een melding, maar niet in de stille uren
-#              (standaard 22:30–07:00):
-#                * Auto aangesloten (met knoppen Mark/Sophie)
-#                * Vertrekcheck mislukt (vakantiemodus niet aan)
-#
-#   INFO       Standaard UIT. Zet input_boolean.meldingen_info aan als
-#              je ze tijdelijk weer wilt zien (ook dan stil in de nacht).
-#              Hue-knop/thuiskomst zette alarm uit, nachtalarm aan,
-#              bewaker buitenlicht, laadsessie afgerond, maandrapport
-#              laden, vakantiemodus actief, dagrapport, camera
-#              achterdeur, Spotify/NFC mislukt.
-#
-# Gebruik in een automatisering:
-#   - action: script.melding_mark
-#     data:
-#       soort: belangrijk          # of: info
-#       titel: "..."
-#       bericht: "..."
-#       extra: { push: { interruption-level: passive } }   # optioneel
+# Gebruik: zelfde data als notify (title, message, data). Alleen de
+# regel "action: notify.mobile_app_iphone_van_mark" is vervangen.
+# Terugdraaien: *.bak-20261230-meldingen in /homeassistant.
 # =====================================================================
-
-input_datetime:
-  meldingen_stil_vanaf:
-    name: Meldingen stil vanaf
-    icon: mdi:bell-sleep
-    has_date: false
-    has_time: true
-    initial: "22:30:00"
-  meldingen_stil_tot:
-    name: Meldingen stil tot
-    icon: mdi:bell-ring
-    has_date: false
-    has_time: true
-    initial: "07:00:00"
 
 input_boolean:
   meldingen_info:
     name: Ook info-meldingen
     icon: mdi:bell-plus
-    initial: false
-  # Hulpvlag: is er een alarmmelding verstuurd? Dan volgt ook de
-  # "Alarm gereset"-melding; anders (alarm door presence sensor) niet.
-  alarm_melding_verstuurd:
-    name: Alarmmelding verstuurd
-    icon: mdi:alarm-light
 
 script:
-  melding_mark:
-    alias: Melding naar Mark (met stille uren)
+  melding_mark_belangrijk:
+    alias: Melding Mark (belangrijk, niet in stille uren)
     icon: mdi:bell
     mode: parallel
     max: 20
-    fields:
-      soort:
-        description: "belangrijk of info"
-        example: belangrijk
-      titel:
-        example: "🔌 Auto aangesloten"
-      bericht:
-        example: "Geboekt op Mark."
-      extra:
-        description: "Optioneel: het data-blok van de iOS-melding (push, actions, image)"
     sequence:
-      - variables:
-          # Onbekend/onbeschikbaar → terugvallen op 22:30 en 07:00,
-          # nooit op "geen stille uren".
-          vanaf: >-
-            {%- set s = states('input_datetime.meldingen_stil_vanaf') -%}
-            {{ s[:5] if s not in ['unknown', 'unavailable', ''] else '22:30' }}
-          tot: >-
-            {%- set s = states('input_datetime.meldingen_stil_tot') -%}
-            {{ s[:5] if s not in ['unknown', 'unavailable', ''] else '07:00' }}
-          nu: "{{ now().strftime('%H:%M') }}"
-          stil: >-
-            {{ (vanaf <= nu < tot) if vanaf <= tot else (nu >= vanaf or nu < tot) }}
-          sturen: >-
-            {{ not stil and ((soort | default('info')) == 'belangrijk'
-                             or is_state('input_boolean.meldingen_info', 'on')) }}
+      # Stille uren 22:30-07:00 (andere tijden: pas ze hier en hieronder aan).
       - condition: template
-        value_template: "{{ sturen }}"
+        value_template: >-
+          {%- set nu = now().strftime('%H:%M') -%}
+          {{ not (nu >= '22:30' or nu < '07:00') }}
       - action: notify.mobile_app_iphone_van_mark
+        continue_on_error: true
         data:
-          title: "{{ titel }}"
-          message: "{{ bericht }}"
-          data: "{{ extra | default({}, true) }}"
+          title: "{{ title | default('') }}"
+          message: "{{ message | default('') }}"
+          data: "{{ data | default({}, true) }}"
+
+  melding_mark_info:
+    alias: Melding Mark (info, standaard uit)
+    icon: mdi:bell-outline
+    mode: parallel
+    max: 20
+    sequence:
+      - condition: state
+        entity_id: input_boolean.meldingen_info
+        state: "on"
+      - condition: template
+        value_template: >-
+          {%- set nu = now().strftime('%H:%M') -%}
+          {{ not (nu >= '22:30' or nu < '07:00') }}
+      - action: notify.mobile_app_iphone_van_mark
+        continue_on_error: true
+        data:
+          title: "{{ title | default('') }}"
+          message: "{{ message | default('') }}"
+          data: "{{ data | default({}, true) }}"

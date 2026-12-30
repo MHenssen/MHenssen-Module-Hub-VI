@@ -35,12 +35,10 @@ script:
       - choose:
           - conditions: "{{ open_deuren | count > 0 }}"
             sequence:
-              - service: script.melding_mark   # belangrijk, zie meldingen.yaml
-                continue_on_error: true
+              - service: notify.mobile_app_iphone_van_mark
                 data:
-                  soort: belangrijk
-                  titel: "⚠️ Vertrekcheck mislukt"
-                  bericht: "Nog open: {{ open_deuren | join(', ') }}. Vakantiemodus is NIET ingeschakeld."
+                  title: "⚠️ Vertrekcheck mislukt"
+                  message: "Nog open: {{ open_deuren | join(', ') }}. Vakantiemodus is NIET ingeschakeld."
               - stop: "Er staat nog een deur open"
       # Sluipverbruikers en risico's uit
       - service: switch.turn_off
@@ -65,12 +63,10 @@ script:
         target:
           entity_id: alarm_control_panel.alarmo
       - delay: "00:00:05"
-      - service: script.melding_mark   # info, zie meldingen.yaml
-        continue_on_error: true
+      - service: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "✅ Vakantiemodus actief"
-          bericht: >-
+          title: "✅ Vakantiemodus actief"
+          message: >-
             Deuren dicht, verwarming tuinhuis en airco uit, lampen uit.
             Alarmo staat op: {{ states('alarm_control_panel.alarmo') }}.
             Fijne vakantie! 🌴
@@ -171,30 +167,6 @@ automation:
         entity_id: alarm_control_panel.alarmo
         to: "triggered"
     action:
-      # ALLEEN reageren als een DEUR het alarm veroorzaakte. Ging
-      # Alarmo af door alleen de presence sensor / een PIR (bijv. de
-      # droger in de bijkeuken, dec 2026), dan gebeurt er niets: geen
-      # sirene, geen lampen, geen melding. Haal die sensor ook uit
-      # Alarmo (zie README). Bij twijfel — Alarmo geeft geen
-      # open_sensors door en geen deur is net gewisseld — tóch
-      # reageren: een gemist echt alarm is erger dan een vals alarm.
-      - variables:
-          deuren:
-            - binary_sensor.contact_sensor_deur
-            - binary_sensor.achterdeur_sensor
-          oorzaak: >-
-            {{ state_attr('alarm_control_panel.alarmo', 'open_sensors') or {} }}
-          deur_in_oorzaak: >-
-            {{ oorzaak is mapping and deuren | select('in', oorzaak) | list | count > 0 }}
-          deur_net_open: >-
-            {{ deuren | map('states') | select('eq', 'on') | list | count > 0
-               or expand(deuren) | selectattr('last_changed', 'gt', now() - timedelta(minutes=3))
-                  | selectattr('state', 'in', ['on', 'off']) | list | count > 0 }}
-          reageren: >-
-            {{ deur_in_oorzaak or deur_net_open
-               or not (oorzaak is mapping and oorzaak | count > 0) }}
-      - condition: template
-        value_template: "{{ reageren }}"
       - service: camera.snapshot
         target:
           entity_id: camera.camera_achterdeur
@@ -229,10 +201,6 @@ automation:
       - service: siren.turn_on
         target:
           entity_id: siren.sensor_sirene
-      - service: input_boolean.turn_on
-        continue_on_error: true
-        target:
-          entity_id: input_boolean.alarm_melding_verstuurd
       - service: notify.mobile_app_iphone_van_mark
         data:
           title: "🚨 ALARM THUIS"
@@ -270,12 +238,6 @@ automation:
         to: "triggered"
         for: "00:10:00"
     action:
-      # Alleen opruimen als er echt op een alarm is gereageerd (deur).
-      # Werd een presence-sensor-alarm genegeerd, dan blijven de lampen
-      # van de aanwezigheidssimulatie gewoon aan en komt er geen melding.
-      - condition: state
-        entity_id: input_boolean.alarm_melding_verstuurd
-        state: "on"
       - service: siren.turn_off
         target:
           entity_id: siren.sensor_sirene
@@ -295,9 +257,6 @@ automation:
             - buitenkeuken
             - tuin
             - voordeur
-      - service: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.alarm_melding_verstuurd
       - service: notify.mobile_app_iphone_van_mark
         data:
           title: "🔄 Alarm gereset"
@@ -350,12 +309,10 @@ automation:
         entity_id: input_boolean.vakantiemodus
         state: "on"
     action:
-      - service: script.melding_mark   # info, zie meldingen.yaml
-        continue_on_error: true
+      - service: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "🏠 Dagrapport huis"
-          bericht: >-
+          title: "🏠 Dagrapport huis"
+          message: >-
             Alarm: {{ states('alarm_control_panel.alarmo') }} ·
             Voordeur: {{ 'dicht' if is_state('binary_sensor.contact_sensor_deur', 'off') else 'OPEN ⚠️' }} ·
             Achterdeur: {{ 'dicht' if is_state('binary_sensor.achterdeur_sensor', 'off') else 'OPEN ⚠️' }} ·
@@ -384,13 +341,11 @@ automation:
           entity_id: camera.camera_achterdeur
         data:
           filename: /config/www/snapshots/achterdeur_event.jpg
-      - service: script.melding_mark   # info, zie meldingen.yaml
-        continue_on_error: true
+      - service: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "👀 Activiteit achterdeur"
-          bericht: "De camera bij de achterdeur heeft iets gedetecteerd."
-          extra:
+          title: "👀 Activiteit achterdeur"
+          message: "De camera bij de achterdeur heeft iets gedetecteerd."
+          data:
             image: /local/snapshots/achterdeur_event.jpg
     mode: single
     max_exceeded: silent

@@ -34,32 +34,7 @@ input_select:
       - Sophie
       - Onbekend
 
-input_boolean:
-  # Aan = alleen laden als de stroomprijs onder de grens ligt, en
-  # uiterlijk vanaf "klaar om" gewoon doorladen. Gaat vanzelf uit bij
-  # loskoppelen. Ook bruikbaar vanaf het dashboard.
-  laadpaal_goedkoop:
-    name: Goedkoop laden
-    icon: mdi:cash-clock
-
-input_datetime:
-  laadpaal_goedkoop_uiterlijk:
-    name: Goedkoop laden — uiterlijk laden vanaf
-    icon: mdi:clock-alert
-    has_date: false
-    has_time: true
-    initial: "04:00:00"
-
 input_number:
-  laadpaal_goedkoop_max:
-    name: Goedkoop laden — maximale prijs
-    icon: mdi:currency-eur
-    min: -0.5
-    max: 1
-    step: 0.01
-    unit_of_measurement: "€/kWh"
-    mode: box
-    initial: 0.20
   laadkwh_mark:
     name: Geladen kWh Mark (deze maand)
     icon: mdi:car-electric
@@ -116,20 +91,16 @@ automation:
           option: "{{ gok | trim }}"
 
       # Melding met correctieknoppen. Klopt de gok, dan doe je niets.
-      # Soort "belangrijk": wel overdag, niet in de stille uren
-      # (22:30–07:00). 's Nachts blijft de gok gewoon staan.
-      - action: script.melding_mark
-        continue_on_error: true
+      - action: notify.mobile_app_iphone_van_mark
         data:
-          soort: belangrijk
-          titel: "🔌 Auto aangesloten"
-          bericht: >-
+          title: "🔌 Auto aangesloten"
+          message: >-
             {% if gok | trim == 'Onbekend' %}
               Wie laadt er? Niemand kwam net thuis.
             {% else %}
               Geboekt op {{ gok | trim }}. Klopt dat niet? Kies hieronder.
             {% endif %}
-          extra:
+          data:
             push:
               interruption-level: passive
             actions:
@@ -137,8 +108,6 @@ automation:
                 title: "Mark (iX3)"
               - action: "LAAD_SOPHIE"
                 title: "Sophie (Q4)"
-              - action: "LAAD_GOEDKOOP"
-                title: "⚡ Goedkoop laden"
 
   # -------------------------------------------------------------------
   # 2. Correctie via de knoppen in de melding
@@ -197,18 +166,16 @@ automation:
         data:
           value: "{{ (states(teller) | float(0) + kwh) | round(2) }}"
 
-      - action: script.melding_mark   # info, zie meldingen.yaml
-        continue_on_error: true
+      - action: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "🔋 Laadsessie afgerond"
-          bericht: >-
+          title: "🔋 Laadsessie afgerond"
+          message: >-
             {{ wie }}: {{ kwh | round(1) }} kWh geladen
             (kosten deze sessie ± €{{ (kwh *
                states('sensor.anwb_account_actuele_elektriciteitsprijs')
                | float(0.25)) | round(2) }}).
             Maandtotaal {{ wie }}: {{ (states(teller) | float(0) + kwh) | round(1) }} kWh.
-          extra:
+          data:
             push:
               interruption-level: passive
 
@@ -232,14 +199,10 @@ automation:
       - condition: template
         value_template: "{{ now().day == 1 }}"
     actions:
-      # Info (standaard uit). De tellers staan ook in HA zelf; kijk daar
-      # vóór de 1e als je het overzicht wilt bewaren.
-      - action: script.melding_mark
-        continue_on_error: true
+      - action: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "⚡ Laadoverzicht vorige maand"
-          bericht: >-
+          title: "⚡ Laadoverzicht vorige maand"
+          message: >-
             Mark (iX3): {{ states('input_number.laadkwh_mark') | float(0) | round(1) }} kWh ·
             Sophie (Q4): {{ states('input_number.laadkwh_sophie') | float(0) | round(1) }} kWh ·
             Totaal: {{ (states('input_number.laadkwh_mark') | float(0)
@@ -251,92 +214,3 @@ automation:
             - input_number.laadkwh_sophie
         data:
           value: 0
-
-  # -------------------------------------------------------------------
-  # 5. Goedkoop laden (knop "⚡ Goedkoop laden" in de melding)
-  # Alleen de ACTUELE prijs is bekend (ANWB-sensor), geen verwachting.
-  # Daarom: laden zolang de prijs ≤ de grens is, anders pauzeren. Om
-  # "uiterlijk laden vanaf" (standaard 04:00) gaat hij hoe dan ook
-  # laden, zodat de auto 's ochtends niet leeg is.
-  # Prijs onbekend/onbeschikbaar → niets veranderen (geen gok).
-  # -------------------------------------------------------------------
-  - id: laadpaal_goedkoop_aanzetten
-    alias: "Laadpaal: goedkoop laden aanzetten (melding)"
-    triggers:
-      - trigger: event
-        event_type: mobile_app_notification_action
-        event_data:
-          action: LAAD_GOEDKOOP
-    actions:
-      - action: input_boolean.turn_on
-        target:
-          entity_id: input_boolean.laadpaal_goedkoop
-
-  - id: laadpaal_goedkoop_sturen
-    alias: "Laadpaal: goedkoop laden sturen"
-    triggers:
-      - trigger: state
-        entity_id: input_boolean.laadpaal_goedkoop
-        to: "on"
-      - trigger: state
-        entity_id: sensor.anwb_account_actuele_elektriciteitsprijs
-      - trigger: state
-        entity_id: input_number.laadpaal_goedkoop_max
-    conditions:
-      - condition: state
-        entity_id: input_boolean.laadpaal_goedkoop
-        state: "on"
-      - condition: template
-        value_template: >-
-          {{ states('sensor.emcxmf2k_status') not in
-             ['disconnected', 'unknown', 'unavailable'] }}
-      - condition: template
-        value_template: >-
-          {{ states('sensor.anwb_account_actuele_elektriciteitsprijs')
-             | is_number }}
-      # Na "uiterlijk laden vanaf" niet meer pauzeren.
-      - condition: template
-        value_template: >-
-          {%- set s = states('input_datetime.laadpaal_goedkoop_uiterlijk') -%}
-          {%- set uiterlijk = s[:5] if s not in ['unknown', 'unavailable', ''] else '04:00' -%}
-          {%- set nu = now().strftime('%H:%M') -%}
-          {{ not (uiterlijk <= nu < '12:00') }}
-    actions:
-      - variables:
-          prijs: "{{ states('sensor.anwb_account_actuele_elektriciteitsprijs') | float }}"
-          grens: "{{ states('input_number.laadpaal_goedkoop_max') | float(0.20) }}"
-      - action: easee.action_command
-        continue_on_error: true
-        data:
-          charger_id: EMCXMF2K
-          action_command: "{{ 'resume' if prijs <= grens else 'pause' }}"
-    mode: queued
-    max: 3
-
-  - id: laadpaal_goedkoop_uiterlijk
-    alias: "Laadpaal: goedkoop laden — toch laden (deadline)"
-    triggers:
-      - trigger: time
-        at: input_datetime.laadpaal_goedkoop_uiterlijk
-    conditions:
-      - condition: state
-        entity_id: input_boolean.laadpaal_goedkoop
-        state: "on"
-    actions:
-      - action: easee.action_command
-        continue_on_error: true
-        data:
-          charger_id: EMCXMF2K
-          action_command: resume
-
-  - id: laadpaal_goedkoop_uit_bij_loskoppelen
-    alias: "Laadpaal: goedkoop laden uit bij loskoppelen"
-    triggers:
-      - trigger: state
-        entity_id: sensor.emcxmf2k_status
-        to: disconnected
-        for: "00:01:00"
-    actions:
-      - action: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.laadpaal_goedkoop

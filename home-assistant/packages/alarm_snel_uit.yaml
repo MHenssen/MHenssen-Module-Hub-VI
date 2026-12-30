@@ -66,14 +66,11 @@ automation:
           entity_id: alarm_control_panel.alarmo
         # data:
         #   code: "1234"
-      # Info-melding (standaard uit, zie packages/meldingen.yaml).
-      - action: script.melding_mark
-        continue_on_error: true
+      - action: notify.mobile_app_iphone_van_mark
         data:
-          soort: info
-          titel: "🔓 Alarm uitgezet met Hue-knop"
-          bericht: "Om {{ now().strftime('%H:%M') }} via de afstandsbediening."
-          extra:
+          title: "🔓 Alarm uitgezet met Hue-knop"
+          message: "Om {{ now().strftime('%H:%M') }} via de afstandsbediening."
+          data:
             push:
               interruption-level: passive
     mode: single

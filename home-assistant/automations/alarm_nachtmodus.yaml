@@ -71,13 +71,11 @@ actions:
           - action: alarm_control_panel.alarm_arm_night
             target:
               entity_id: alarm_control_panel.alarmo
-          - action: script.melding_mark   # info, zie packages/meldingen.yaml
-            continue_on_error: true
+          - action: notify.mobile_app_iphone_van_mark
             data:
-              soort: info
-              titel: "🌙 Nachtalarm aan"
-              bericht: "Iedereen thuis — nachtmodus ingeschakeld om {{ now().strftime('%H:%M') }}."
-              extra:
+              title: "🌙 Nachtalarm aan"
+              message: "Iedereen thuis — nachtmodus ingeschakeld om {{ now().strftime('%H:%M') }}."
+              data:
                 push:
                   interruption-level: passive
 
