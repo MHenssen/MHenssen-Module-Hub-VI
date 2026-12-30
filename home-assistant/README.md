@@ -464,10 +464,11 @@ Wat HA live met de buitenlampen doet:
   tussen 03:00 en 12:00, voordeur bij zonsopgang.
 - Google Home-routines die buitenlampen schakelen zijn dus overbodig.
 
-Open vragen lampenlijst: `light.lsc_smart_gu10` = "Voordeur lamp 1" (ruimte
-Voordeur, klopt). `light.bar_licht` staat in ruimte **Keuken**, en
-`switch.smart_plug_stopcontact_1` ("Lamp slinger") hoort bij apparaat
-**"Verwarming tuin huis"**: navragen bij Mark of die echt buiten/lamp zijn.
+Lampenlijst (Mark, 30 dec 2026): `light.lsc_smart_gu10` = "Voordeur lamp 1",
+klopt. `light.bar_licht` is de ledstrip onder het keukenblad (BINNEN) en is live
+uit de lijst gehaald. `switch.smart_plug_stopcontact_1` ("Lamp slinger") is
+waarschijnlijk buitenverlichting maar lijkt niet mee te doen: bewust ongemoeid
+gelaten.
 
 Getest: config-check geldig, herladen zonder fouten, `melding_mark_info` stuurt
 niets, `melding_mark_belangrijk` om 21:13 wel (testbericht). Nog te checken:

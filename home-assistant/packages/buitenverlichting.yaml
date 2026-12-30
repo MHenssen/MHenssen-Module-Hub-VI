@@ -45,7 +45,7 @@ script:
             - light.smart_plug_stopcontact_1      # lamp sterren
             - light.lsc_garden_spike_eu_stopcontact_1
             - light.lsc_garden_spike_eu_stopcontact_2
-            - light.bar_licht
+            # - light.bar_licht   # BINNEN: ledstrip onder keukenblad (Mark, 30-12-2026)
             # --- overkapping ---
             - light.outdoor_up_down_light_overkapping_3
             - light.outdoor_up_down_light_overkapping_4
